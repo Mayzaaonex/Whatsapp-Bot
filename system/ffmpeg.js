@@ -183,6 +183,8 @@ export function runFfmpeg(args, ffmpegPath = getFfmpegPath()) {
 export async function videoToAnimatedWebp(inputPath, opts = {}) {
   ensureTempDir()
   const fps = opts.fps ?? 15
+  const size = opts.size ?? 512
+  const quality = opts.quality ?? 75
   const maxDuration = opts.maxDuration ?? 6
   const ffmpegPath = opts.ffmpegPath ?? getFfmpegPath()
   const outputPath =
@@ -191,9 +193,9 @@ export async function videoToAnimatedWebp(inputPath, opts = {}) {
 
   const filter =
     `fps=${fps},` +
-    `scale=512:512:force_original_aspect_ratio=decrease,` +
+    `scale=${size}:${size}:force_original_aspect_ratio=decrease,` +
     `format=rgba,` +
-    `pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x000000@0`
+    `pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=0x000000@0`
 
   await runFfmpeg([
     '-i', inputPath,
@@ -204,7 +206,7 @@ export async function videoToAnimatedWebp(inputPath, opts = {}) {
     '-an',
     '-fps_mode', 'vfr',
     '-c:v', 'libwebp',
-    '-quality', '75',
+    '-quality', String(quality),
     outputPath
   ], ffmpegPath)
 
@@ -267,26 +269,29 @@ export async function audioToAnimatedWebp(inputPath, opts = {}) {
 export async function imageToAnimatedWebp(inputPath, opts = {}) {
   ensureTempDir()
   const seconds = Math.max(1, opts.seconds ?? 3)
+  const size = opts.size ?? 512
+  const quality = opts.quality ?? 75
+  const fps = opts.fps ?? 2
   const ffmpegPath = opts.ffmpegPath ?? getFfmpegPath()
   const outputPath =
     opts.outputPath ||
     path.join(TEMP_DIR, `sticker-imgloop-${Date.now()}.webp`)
 
   const filter =
-    `scale=512:512:force_original_aspect_ratio=decrease,` +
+    `scale=${size}:${size}:force_original_aspect_ratio=decrease,` +
     `format=rgba,` +
-    `pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x000000@0`
+    `pad=${size}:${size}:(ow-iw)/2:(oh-ih)/2:color=0x000000@0`
 
   await runFfmpeg([
     '-loop', '1',
     '-i', inputPath,
     '-t', String(seconds),
     '-vf', filter,
-    '-r', '2',
+    '-r', String(fps),
     '-loop', '0',
     '-an',
     '-c:v', 'libwebp',
-    '-quality', '75',
+    '-quality', String(quality),
     outputPath
   ], ffmpegPath)
 

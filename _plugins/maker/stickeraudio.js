@@ -220,6 +220,47 @@ async function cekAnimasi(filePath, type) {
   }
 }
 
+// WhatsApp nolak sticker animasi yang kegedean (upload-nya balikin HTTP 413).
+// Batas amannya ~500KB. Kalau kena, coba lagi dari kualitas/ukuran/fps yang
+// diturunin, dan kalau masih kebesaran juga baru durasinya dipotong lebih pendek.
+const BATAS_STIKER_ANIMASI = 500 * 1024
+
+const TANGGA_KUALITAS = [
+  { size: 512, quality: 70, fps: 15 },
+  { size: 450, quality: 55, fps: 12 },
+  { size: 380, quality: 40, fps: 10 },
+  { size: 300, quality: 25, fps: 8 }
+]
+
+async function buatStikerWebp({ visualPath, animated, seconds, sampah }) {
+  const durasiDicoba = [...new Set([seconds, 7, 5, 4, 3].filter((d) => d <= seconds))]
+
+  let terakhir = null
+  for (const durasi of durasiDicoba) {
+    for (const tingkat of TANGGA_KUALITAS) {
+      const outPath = animated
+        ? await videoToAnimatedWebp(visualPath, {
+            maxDuration: durasi,
+            size: tingkat.size,
+            quality: tingkat.quality,
+            fps: tingkat.fps
+          })
+        : await imageToAnimatedWebp(visualPath, {
+            seconds: durasi,
+            size: tingkat.size,
+            quality: tingkat.quality,
+            fps: Math.min(tingkat.fps, 4)
+          })
+      sampah.push(outPath)
+
+      const buffer = addStickerMeta(fs.readFileSync(outPath))
+      terakhir = { buffer, durasi, size: tingkat.size }
+      if (buffer.length <= BATAS_STIKER_ANIMASI) return terakhir
+    }
+  }
+  return terakhir // udah dicoba abis-abisan, pakai yang terkecil biar jelas dari WA
+}
+
 /** Field hasil upload zapo-js -> field media di proto. */
 function fieldMedia(up, mimetype) {
   return {
@@ -281,7 +322,7 @@ export async function handler(client, { to, event, args, prefix }) {
     const durasiAsli = await probeDuration(audioPath)
     const audioSeconds = Math.max(1, Math.round(Math.min(durasiAsli || DURASI_MAKS, DURASI_MAKS)))
 
-    const opusPath = await audioToOpusOgg(audioPath, { seconds: audioSeconds }).catch((err) => {
+    let opusPath = await audioToOpusOgg(audioPath, { seconds: audioSeconds }).catch((err) => {
       if (plan.audioFrom.kind === 'self') {
         throw new Error(
           `Video ini gak punya suara.\nTambahkan teks, mis. *${cmd} halo semua*, atau kirim videonya sambil membalas VN.`
@@ -292,14 +333,18 @@ export async function handler(client, { to, event, args, prefix }) {
     sampah.push(opusPath)
 
     const animated = await cekAnimasi(visualPath, plan.visual.type)
-    const stickerPath = animated
-      ? await videoToAnimatedWebp(visualPath, { maxDuration: audioSeconds })
-      : await imageToAnimatedWebp(visualPath, { seconds: audioSeconds })
-    sampah.push(stickerPath)
+    const hasilSticker = await buatStikerWebp({ visualPath, animated, seconds: audioSeconds, sampah })
 
-    const webpBuffer = addStickerMeta(fs.readFileSync(stickerPath))
+    // Kalau sticker-nya kepaksa dipotong lebih pendek buat muat di bawah 500KB,
+    // audio-nya ikut dipotong juga biar panjangnya tetep nyambung.
+    let audioSecondsFinal = audioSeconds
+    if (hasilSticker.durasi < audioSeconds) {
+      opusPath = await audioToOpusOgg(audioPath, { seconds: hasilSticker.durasi })
+      sampah.push(opusPath)
+      audioSecondsFinal = hasilSticker.durasi
+    }
 
-    const upSticker = await client.message.upload(webpBuffer, { type: 'sticker', mimetype: 'image/webp' })
+    const upSticker = await client.message.upload(hasilSticker.buffer, { type: 'sticker', mimetype: 'image/webp' })
     const upAudio = await client.message.upload(fs.readFileSync(opusPath), {
       type: 'audio',
       mimetype: MIME_AUDIO_STIKER
@@ -307,12 +352,12 @@ export async function handler(client, { to, event, args, prefix }) {
 
     const stickerMessage = {
       ...fieldMedia(upSticker, 'image/webp'),
-      width: 512,
-      height: 512,
+      width: hasilSticker.size,
+      height: hasilSticker.size,
       isAnimated: true,
       audioMessage: {
         ...fieldMedia(upAudio, MIME_AUDIO_STIKER),
-        seconds: audioSeconds,
+        seconds: audioSecondsFinal,
         ptt: false
       }
     }
