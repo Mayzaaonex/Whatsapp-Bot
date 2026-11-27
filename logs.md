@@ -1,12 +1,8 @@
 # 📋 Changelog
 
-<!-- Format: {tanggal:bulan:tahun:version} pesan -->
-<!-- Cara nambah: tambahin di PALING ATAS -->
-<!-- Contoh: {14:10:2026:1.2.2} add fitur baru -->
-
 ---
 
-{27:11:2026:1.4.2} Nothing.
+{27:11:2026:1.4.3} Nothing.
 {27:11:2026:1.4.2} fix .sa: HTTP 413 (sticker animasi kegedean) - tambah tangga kualitas/ukuran/durasi otomatis sebelum upload
 {26:11:2026:1.4.1} .DATABASE digitignore, tambah setup owner (08/62) pas first run
 {26:11:2026:1.4.0} add sticker audio (.sa) - sound sticker WhatsApp
@@ -31,19 +27,3 @@
 {11:10:2026:1.0.0} initial release
 
 ---
-
-## 📝 Cara Update
-
-1. **Tambah entry baru di PALING ATAS** (setelah komentar)
-2. Format: `{tanggal:bulan:tahun:version} pesan`
-3. Contoh: `{14:10:2026:1.2.2} add fitur baru`
-4. **Jangan lupa update `version` di `package.json`** biar sinkron!
-5. Push ke GitHub: `bash push.sh "release 1.2.2"`
-
-## 🔢 Version Format
-
-Ikutin **SemVer** (Semantic Versioning):
-- `1.2.3` — format `MAJOR.MINOR.PATCH`
-- **MAJOR** — breaking change (misal: ganti struktur folder)
-- **MINOR** — fitur baru (misal: tambah command GROUP)
-- **PATCH** — fix bug (misal: fix sticker corrupt)
